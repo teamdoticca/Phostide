@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+
+PackageIdentifier: Doticca.Phostide
+PackageVersion: 0.1.44
+InstallerLocale: en-US
+InstallerType: inno
+Scope: user
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+UpgradeBehavior: install
+ReleaseDate: 2026-11-30
+AppsAndFeaturesEntries:
+- DisplayName: Phostide 0.1.44
+  Publisher: Doticca
+  ProductCode: '{A7C3E9F1-4B2D-4E8A-9C1F-6D5E0B8A2F31}_is1'
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/teamdoticca/Phostide/releases/download/v0.1.44/Phostide-Setup-0.1.44-win-x64.exe
+  InstallerSha256: B90392D22382A0CA079C6AB5460F143714861E4D2C6AA9707E558F09E102C836
+ManifestType: installer
+ManifestVersion: 1.10.0
