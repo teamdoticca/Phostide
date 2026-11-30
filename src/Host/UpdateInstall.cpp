@@ -62,6 +62,142 @@ bool IsScoopInstallPath(std::wstring_view exePath) {
          parts[n - 4] == L"apps" && !parts[n - 2].empty();
 }
 
+std::wstring ScoopRootFromExePath(std::wstring_view exePath) {
+  if (!IsScoopInstallPath(exePath)) return {};
+  std::wstring path(exePath);
+  std::replace(path.begin(), path.end(), L'/', L'\\');
+  while (!path.empty() && path.back() == L'\\') path.pop_back();
+  // Drop \phostide.exe, \<version>, \phostide, \apps.
+  for (int i = 0; i < 4; ++i) {
+    const size_t slash = path.find_last_of(L'\\');
+    if (slash == std::wstring::npos) return {};
+    path.resize(slash);
+    while (!path.empty() && path.back() == L'\\') path.pop_back();
+  }
+  return path;
+}
+
+namespace {
+
+// 'text' as a PowerShell single-quoted literal.
+std::wstring PsQuote(const std::wstring& text) {
+  std::wstring out = L"'";
+  for (wchar_t c : text) {
+    out += c;
+    if (c == L'\'' || c == L'‘' || c == L'’') out += c;
+  }
+  out += L"'";
+  return out;
+}
+
+std::wstring ScoopScriptPath(const std::wstring& scoopRoot) {
+  return scoopRoot + L"\\apps\\scoop\\current\\bin\\scoop.ps1";
+}
+
+}  // namespace
+
+std::wstring BuildScoopUpdateScript(const std::wstring& scoopRoot, unsigned long pid,
+                                    const std::wstring& logPath) {
+  const std::wstring exe = scoopRoot + L"\\apps\\phostide\\current\\Phostide.exe";
+  std::wstring s;
+  s += L"$ErrorActionPreference = 'Continue'\n";
+  s += L"Start-Transcript -Path " + PsQuote(logPath) + L" -Force | Out-Null\n";
+  s += L"Wait-Process -Id " + std::to_wstring(pid) +
+       L" -Timeout 60 -ErrorAction SilentlyContinue\n";
+  s += L"try { & " + PsQuote(ScoopScriptPath(scoopRoot)) +
+       L" update phostide } catch { Write-Output $_ }\n";
+  s += L"Start-Process " + PsQuote(exe) + L"\n";
+  s += L"Stop-Transcript | Out-Null\n";
+  return s;
+}
+
+std::wstring ScoopScriptForRoot(const std::wstring& scoopRoot) {
+  if (scoopRoot.empty()) return {};
+  const std::wstring script = ScoopScriptPath(scoopRoot);
+  std::error_code ec;
+  return std::filesystem::is_regular_file(script, ec) ? script : std::wstring{};
+}
+
+namespace {
+
+// Base64 of the script as UTF-16LE, for powershell -EncodedCommand.
+std::wstring EncodePowerShellCommand(const std::wstring& script) {
+  static constexpr wchar_t kAlphabet[] =
+      L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::vector<uint8_t> bytes;
+  bytes.reserve(script.size() * 2);
+  for (wchar_t c : script) {
+    bytes.push_back(static_cast<uint8_t>(c & 0xFF));
+    bytes.push_back(static_cast<uint8_t>((c >> 8) & 0xFF));
+  }
+  std::wstring out;
+  out.reserve((bytes.size() + 2) / 3 * 4);
+  for (size_t i = 0; i < bytes.size(); i += 3) {
+    const uint32_t b0 = bytes[i];
+    const uint32_t b1 = i + 1 < bytes.size() ? bytes[i + 1] : 0;
+    const uint32_t b2 = i + 2 < bytes.size() ? bytes[i + 2] : 0;
+    const uint32_t v = (b0 << 16) | (b1 << 8) | b2;
+    out += kAlphabet[(v >> 18) & 63];
+    out += kAlphabet[(v >> 12) & 63];
+    out += i + 1 < bytes.size() ? kAlphabet[(v >> 6) & 63] : L'=';
+    out += i + 2 < bytes.size() ? kAlphabet[v & 63] : L'=';
+  }
+  return out;
+}
+
+}  // namespace
+
+bool LaunchScoopUpdate(const std::wstring& scoopRoot, std::wstring* error) {
+  if (ScoopScriptForRoot(scoopRoot).empty()) {
+    if (error) *error = L"Scoop was not found.";
+    return false;
+  }
+  wchar_t temp[MAX_PATH]{};
+  GetTempPathW(MAX_PATH, temp);
+  const fs::path logDir = fs::path(temp) / L"Phostide";
+  std::error_code ec;
+  fs::create_directories(logDir, ec);
+  const std::wstring script = BuildScoopUpdateScript(
+      scoopRoot, GetCurrentProcessId(), (logDir / L"scoop-update.log").wstring());
+
+  wchar_t system[MAX_PATH]{};
+  GetSystemDirectoryW(system, MAX_PATH);
+  const std::wstring ps =
+      (fs::path(system) / L"WindowsPowerShell" / L"v1.0" / L"powershell.exe").wstring();
+  std::wstring cmd = L"\"" + ps +
+                     L"\" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden "
+                     L"-EncodedCommand " +
+                     EncodePowerShellCommand(script);
+
+  // Our environment minus PSModulePath: one inherited from PowerShell 7 (Phostide
+  // started from pwsh) makes Windows PowerShell load the wrong modules and Scoop
+  // fails (Get-FileHash not found). Without it, powershell.exe uses its defaults.
+  std::vector<wchar_t> env;
+  if (wchar_t* block = GetEnvironmentStringsW()) {
+    for (const wchar_t* p = block; *p; p += wcslen(p) + 1) {
+      if (_wcsnicmp(p, L"PSModulePath=", 13) == 0) continue;
+      env.insert(env.end(), p, p + wcslen(p) + 1);
+    }
+    FreeEnvironmentStringsW(block);
+  }
+  env.push_back(L'\0');
+  if (env.size() == 1) env.push_back(L'\0');
+
+  STARTUPINFOW si{sizeof(si)};
+  PROCESS_INFORMATION pi{};
+  const DWORD flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT;
+  if (!CreateProcessW(ps.c_str(), cmd.data(), nullptr, nullptr, FALSE,
+                      flags | CREATE_BREAKAWAY_FROM_JOB, env.data(), nullptr, &si, &pi) &&
+      !CreateProcessW(ps.c_str(), cmd.data(), nullptr, nullptr, FALSE, flags, env.data(),
+                      nullptr, &si, &pi)) {
+    if (error) *error = L"Could not start Scoop.";
+    return false;
+  }
+  CloseHandle(pi.hThread);
+  CloseHandle(pi.hProcess);
+  return true;
+}
+
 namespace {
 
 // "0.1.37" from the Setup's VS_FIXEDFILEINFO (Inno: VersionInfoVersion=x.y.z.0).

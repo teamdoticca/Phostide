@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { NextSteps } from "@/components/NextSteps";
 
@@ -96,7 +97,10 @@ export function HeroDownload({ setupUrl, zipUrl, pageUrl }: HeroDownloadProps) {
         </div>
       ) : (
         <p className="mt-3 text-[13px] text-soft">
-          Signed installer · per-user, no admin rights · no account
+          Signed installer · per-user, no admin rights · no account ·{" "}
+          <Link href="/docs/install#scoop" className="hover:text-white hover:underline">
+            Also on Scoop
+          </Link>
         </p>
       )}
     </div>

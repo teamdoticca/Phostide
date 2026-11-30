@@ -101,7 +101,7 @@ scoop bucket add doticca https://github.com/teamdoticca/scoop-bucket
 scoop install doticca/phostide
 ```
 
-Update with `scoop update phostide` (on a Scoop install, Update now points there instead of running Setup).
+On a Scoop install, Update now (and Install update in the tray or notification) runs `scoop update phostide` for you: Phostide closes, Scoop updates it and Phostide starts again. From a terminal, Exit Phostide from the tray first; Scoop refuses to update a running app.
 
 More detail: [Install & run](https://phostide.doticca.com/docs/install) · [FAQ](https://phostide.doticca.com/docs/faq) · [Compare approaches](https://phostide.doticca.com/docs/compare).
 

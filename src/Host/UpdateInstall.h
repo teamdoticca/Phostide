@@ -23,6 +23,23 @@ bool IsAcceptedSetupSigner(std::wstring_view setupSigner, std::wstring_view host
 // `scoop update phostide`; running Setup there would add a second, separate copy.
 bool IsScoopInstallPath(std::wstring_view exePath);
 
+// "<scoop root>" (the folder that holds apps\) for a Scoop install path, else empty.
+std::wstring ScoopRootFromExePath(std::wstring_view exePath);
+
+// PowerShell run by LaunchScoopUpdate: wait for this host (pid) to exit, run
+// `scoop update phostide` (Scoop refuses while Phostide runs), then start
+// <root>\apps\phostide\current\Phostide.exe again, whatever the update did.
+// Output goes to logPath.
+std::wstring BuildScoopUpdateScript(const std::wstring& scoopRoot, unsigned long pid,
+                                    const std::wstring& logPath);
+
+// Scoop's own script for a per-user Scoop root, or empty (global install, or Scoop
+// moved away): then the user runs `scoop update` themselves.
+std::wstring ScoopScriptForRoot(const std::wstring& scoopRoot);
+
+// Start BuildScoopUpdateScript in a hidden PowerShell. The caller exits right after.
+bool LaunchScoopUpdate(const std::wstring& scoopRoot, std::wstring* error);
+
 struct SetupDownloadResult {
   bool ok = false;
   bool fromCache = false;  // an earlier (background) download was reused

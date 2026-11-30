@@ -5,7 +5,7 @@
     "license": "MIT",
     "notes": [
         "Start Phostide from Start menu > Scoop Apps > Phostide (it lives in the tray).",
-        "Update with: scoop update phostide (Settings > System > Update now points here too)."
+        "To update: Exit Phostide from the tray, then run: scoop update phostide (from 0.1.44, Settings > System > Update now does both for you)."
     ],
     "architecture": {
         "64bit": {
