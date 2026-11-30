@@ -334,9 +334,12 @@ export default async function InstallPage() {
               scoop install doticca/phostide
             </div>
             <p className="mt-4 text-soft">
-              Update with <code className="text-zinc-100">scoop update phostide</code>;
-              on a Scoop install, Settings › System › Update now points there
-              instead of running Setup.{" "}
+              On a Scoop install, Settings › System › Update now (and Install
+              update in the tray or notification) runs{" "}
+              <code className="text-zinc-100">scoop update phostide</code> for
+              you: Phostide closes, Scoop updates it and Phostide starts again.
+              To update from a terminal instead, Exit Phostide from the tray
+              first; Scoop refuses to update a running app.{" "}
               <code className="text-zinc-100">scoop uninstall phostide</code>{" "}
               exits Phostide, restores the stock taskbar and removes its Start
               with Windows entry. Settings stay under %APPDATA%\Phostide.

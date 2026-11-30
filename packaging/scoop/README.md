@@ -7,7 +7,7 @@ scoop bucket add doticca https://github.com/teamdoticca/scoop-bucket
 scoop install doticca/phostide
 ```
 
-Start Phostide from **Start menu › Scoop Apps › Phostide**; it lives in the tray. Update with `scoop update phostide` (Settings › System › Update now points there too). `scoop uninstall phostide` exits Phostide, restores the stock taskbar and removes its Start with Windows entry.
+Start Phostide from **Start menu › Scoop Apps › Phostide**; it lives in the tray. Update from Settings › System › **Update now** (it runs `scoop update phostide` for you and restarts Phostide), or Exit Phostide from the tray and run `scoop update phostide` yourself; Scoop refuses to update a running app. `scoop uninstall phostide` exits Phostide, restores the stock taskbar and removes its Start with Windows entry.
 
 The package is the signed portable zip from [GitHub Releases](https://github.com/teamdoticca/Phostide/releases). Settings stay in `%APPDATA%\Phostide`, so they survive updates and reinstalls.
 

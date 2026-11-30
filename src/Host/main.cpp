@@ -645,6 +645,19 @@ bool RunningFromScoop() {
   return scoop;
 }
 
+// "<scoop root>" when this Scoop copy can run `scoop update` itself (per-user Scoop
+// found), else empty: then Settings shows the command to run.
+const std::wstring& ScoopRootForSelfUpdate() {
+  static const std::wstring root = [] {
+    if (!RunningFromScoop()) return std::wstring{};
+    wchar_t exe[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::wstring r = phostide::ScoopRootFromExePath(exe);
+    return phostide::ScoopScriptForRoot(r).empty() ? std::wstring{} : r;
+  }();
+  return root;
+}
+
 // The pending update can be installed in-app (signed Setup from our releases).
 bool CanInstallInApp() {
   return HasPendingUpdate() && !RunningFromScoop() &&
@@ -699,8 +712,22 @@ bool PrefetchPendingUpdate() {
 
 void StartUpdateInstall() {
   if (g_updateInstallRunning) return;
-  // Scoop owns this copy: Setup would install a second one under Programs.
+  // Scoop owns this copy: Setup would install a second one under Programs. Scoop
+  // refuses to update a running app, so a helper waits for us to exit, runs
+  // `scoop update phostide` and starts Phostide again.
   if (RunningFromScoop()) {
+    std::wstring error;
+    if (!ScoopRootForSelfUpdate().empty() &&
+        phostide::LaunchScoopUpdate(ScoopRootForSelfUpdate(), &error)) {
+      HostLog(L"update " + g_settings.pendingUpdateTag + L": handed to scoop update");
+      g_updateInstallRunning = true;
+      g_updateStatusText = L"Updating with Scoop - Phostide will close and start again.";
+      phostide::SettingsWindowRefreshUpdateUi();
+      // Posted: this can run inside a Settings click handler.
+      if (g_hwnd) PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
+      return;
+    }
+    if (!error.empty()) HostLog(L"scoop update: " + error);
     g_updateStatusText = L"Installed with Scoop - update with: scoop update phostide";
     phostide::SettingsWindowRefreshUpdateUi();
     return;
@@ -794,11 +821,14 @@ void TryNotifyPendingUpdate() {
   if (phostide::ToastsAvailable()) {
     phostide::ToastContent t;
     t.title = L"Phostide " + g_settings.pendingUpdateTag + L" is available";
-    t.body = RunningFromScoop() ? L"Update with: scoop update phostide"
+    const bool scoopManual = RunningFromScoop() && ScoopRootForSelfUpdate().empty();
+    t.body = scoopManual ? L"Update with: scoop update phostide"
+             : RunningFromScoop()
+                 ? L"Install now: Phostide closes, updates with Scoop and starts again."
              : ready ? L"Downloaded and ready: Phostide closes, updates and starts again."
                      : L"Install now: Phostide closes, updates and starts again.";
     t.launchArgument = phostide::kToastArgOpenUpdates;
-    if (!RunningFromScoop()) {
+    if (!scoopManual) {
       t.buttons = {{L"Install update", phostide::kToastArgInstallUpdate},
                    {L"Later", phostide::kToastArgDismiss}};
     }
@@ -821,15 +851,16 @@ void TryNotifyPendingUpdate() {
 
 // Tray "Install update" and the notification's button.
 void InstallUpdateFromShell(HWND hwnd) {
-  if (RunningFromScoop()) {
-    // Scoop owns updates: Settings shows the "scoop update phostide" hint.
+  if (RunningFromScoop() && ScoopRootForSelfUpdate().empty()) {
+    // No Scoop to run: Settings shows the "scoop update phostide" hint.
     phostide::SettingsWindowShow(hwnd, g_instance, phostide::SettingsFocus::Updates);
   }
   // Same verified path as Settings > Update now (download, signature, silent
   // Setup, relaunch); progress shows in Settings if it is open.
   StartUpdateInstall();
   // Already downloaded: Setup starts within a second, nothing to report.
-  if (g_updateInstallRunning && g_updateReadyTag != g_settings.pendingUpdateTag) {
+  if (g_updateInstallRunning && !RunningFromScoop() &&
+      g_updateReadyTag != g_settings.pendingUpdateTag) {
     const std::wstring body = L"Downloading " + g_settings.pendingUpdateTag +
                               L". Phostide restarts when it is installed.";
     Notify(L"Phostide update", body.c_str());
