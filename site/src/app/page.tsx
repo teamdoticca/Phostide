@@ -132,6 +132,17 @@ export default async function Home() {
               </LatestDownload>
             </div>
           </div>
+          <p className="mt-5 text-sm text-soft">
+            Use Scoop?{" "}
+            <code className="break-all text-zinc-100">
+              scoop bucket add doticca https://github.com/teamdoticca/scoop-bucket
+            </code>{" "}
+            then <code className="text-zinc-100">scoop install doticca/phostide</code>
+            .{" "}
+            <Link href="/docs/install#scoop" className="text-ember hover:underline">
+              Scoop details
+            </Link>
+          </p>
           <div className="mt-10">
             <p className="font-medium text-zinc-100">After you download</p>
             <NextSteps className="mt-4" />
