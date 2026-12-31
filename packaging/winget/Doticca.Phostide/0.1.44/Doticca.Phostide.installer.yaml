@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 
 PackageIdentifier: Doticca.Phostide
 PackageVersion: 0.1.44
@@ -20,4 +20,4 @@ Installers:
   InstallerUrl: https://github.com/teamdoticca/Phostide/releases/download/v0.1.44/Phostide-Setup-0.1.44-win-x64.exe
   InstallerSha256: B90392D22382A0CA079C6AB5460F143714861E4D2C6AA9707E558F09E102C836
 ManifestType: installer
-ManifestVersion: 1.10.0
+ManifestVersion: 1.28.0
